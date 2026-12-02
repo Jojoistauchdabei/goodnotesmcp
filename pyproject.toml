@@ -1,0 +1,23 @@
+[project]
+name = "goodnotesmcp"
+version = "0.1.0"
+description = "MCP server that opens and edits GoodNotes documents"
+requires-python = ">=3.10"
+dependencies = ["mcp>=1.9,<2", "pillow>=10.0"]
+
+[project.scripts]
+goodnotesmcp = "server:main"
+
+[project.optional-dependencies]
+handwriting = ["transformers>=4.30,<5", "torch>=2.0"]
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.ruff]
+extend-exclude = ["goodnotes"]
+
+[tool.setuptools]
+py-modules = ["server"]
+packages = ["goodnotes"]
