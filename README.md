@@ -109,28 +109,35 @@ https://vgnsuywvoqkzqhxipvct.supabase.co/functions/v1/goodnotes-mcp/mcp
 
 Claude Desktop: *Settings → Connectors → Add custom connector* with the URL above.
 
-**Online tools** (no local filesystem; documents travel as base64):
+**Online tools** (stateless, no local filesystem, nothing persisted):
 
-- `create_notebook` - create a `.goodnotes` document, returns `document_base64`.
-- `open_notebook` - open a base64 document and return its structure.
-- `read_page` - read a single page of a base64 document.
-- `add_page` - add a page, returns updated `document_base64`.
-- `add_text` - add a text box, returns updated `document_base64`.
-- `add_stroke` - add an ink stroke, returns updated `document_base64`.
-- `save_notebook` - re-serialize + validate, returns clean `document_base64`.
+- `ping` - health check; returns `pong`.
+- `create_markdown_text_document` - `rawMarkdown` + `title`, returns normalized markdown.
 
-Pass a returned `document_base64` back in to chain edits. Nothing is persisted
-server-side. Handwriting recognition and local folder scanning remain
-local-only (see above).
+### Online `.goodnotes` editing
+
+Full `.goodnotes` document tools (base64 documents in/out) are implemented by
+`goodnotes-mcp-pyodide`, which runs the pure-Python `goodnotes` codec inside
+[Pyodide](https://pyodide.org) (Python/WASM). It works on **local Deno /
+self-hosted Deno**:
+
+```bash
+deno run --allow-all supabase/functions/goodnotes-mcp-pyodide/index.ts
+# PYTHON sources are fetched from this repo; override with GOODNOTES_PY_BASE_URL
+```
+
+Online `.goodnotes` tools in that variant: `create_notebook`, `open_notebook`,
+`read_page`, `add_page`, `add_text`, `add_stroke`, `save_notebook`.
+
+Note: on the **Supabase hosted edge runtime**, Pyodide cannot currently
+initialize its `_pyodide._importhook` stdlib hook, so `.goodnotes` editing is
+not served there; use the pure-Deno `goodnotes-mcp` above for a hosted MCP API
+and the self-hosted Python server (below) for full `.goodnotes` editing.
 
 ### Redeploying the online API
 
 ```bash
-node scripts/gen_py_bundle.mjs   # regenerate embedded Python bundle (optional)
 npx supabase functions deploy goodnotes-mcp --no-verify-jwt
 ```
 
-Source: `supabase/functions/goodnotes-mcp/`. The edge function runs the
-pure-Python `goodnotes` codec inside [Pyodide](https://pyodide.org)
-(Python/WASM) and fetches it from this repo at cold start; override with
-`GOODNOTES_PY_BASE_URL`.
+Source: `supabase/functions/goodnotes-mcp/`.

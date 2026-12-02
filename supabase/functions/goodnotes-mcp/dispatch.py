@@ -14,14 +14,13 @@ import sys
 
 sys.path.insert(0, "/gnpkg")
 
-from goodnotes.model import (  # noqa: E402
+from goodnotes.model import (
     Box,
     Document,
     Image,
     Line,
     Math,
     Page,
-    RichText,
     Sticky,
     Stroke,
     new_box,
