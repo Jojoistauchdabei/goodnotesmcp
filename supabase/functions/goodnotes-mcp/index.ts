@@ -13,7 +13,7 @@ const PROTOCOL_VERSION = "2025-03-26";
 // Pure-Python sources are fetched from the GitHub repo at cold start.
 const PY_BASE_URL =
   Deno.env.get("GOODNOTES_PY_BASE_URL") ??
-  "https://raw.githubusercontent.com/Jojoistauchdabei/goodnotesmcp/master";
+  "https://raw.githubusercontent.com/Jojoistauchdabei/goodnotesmcp/main";
 const PY_PACKAGE_FILES = ["__init__.py", "model.py", "paper.py", "lz4_block.py"];
 const PY_DISPATCH_URL =
   `${PY_BASE_URL}/supabase/functions/goodnotes-mcp/dispatch.py`;
