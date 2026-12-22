@@ -100,7 +100,12 @@ Then point Claude at `http://localhost:8000/mcp` (remote MCP / "Custom Connector
 ```
 
 Environment: `MCP_HOST`, `MCP_PORT`, `MCP_PATH` (default `/mcp`), `MCP_STATELESS`
-(default `1`), `MCP_JSON_RESPONSE`, `GOODNOTES_DIR`, `GOODNOTES_OUTPUT_DIR`.
+(default `1`), `MCP_JSON_RESPONSE`, `MCP_ALLOWED_HOSTS`, `MCP_ALLOWED_ORIGINS`,
+`GOODNOTES_DIR`, `GOODNOTES_OUTPUT_DIR`.
+
+When the server runs behind a reverse proxy or tunnel, set `MCP_ALLOWED_HOSTS`
+(comma separated, e.g. `goodnotes.example.org`) and `MCP_ALLOWED_ORIGINS` so the
+MCP SDK's DNS-rebinding protection accepts the forwarded Host/Origin headers.
 
 ## Online MCP API (hosted)
 

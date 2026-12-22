@@ -371,6 +371,17 @@ def _run_http() -> None:
     mcp.settings.stateless_http = os.environ.get("MCP_STATELESS", "1").strip().lower() not in ("0", "false", "no")
     mcp.settings.json_response = os.environ.get("MCP_JSON_RESPONSE", "0").strip().lower() in ("1", "true", "yes")
 
+    extra_hosts = [h.strip() for h in os.environ.get("MCP_ALLOWED_HOSTS", "").split(",") if h.strip()]
+    extra_origins = [o.strip() for o in os.environ.get("MCP_ALLOWED_ORIGINS", "").split(",") if o.strip()]
+    if extra_hosts or extra_origins:
+        from mcp.server.transport_security import TransportSecuritySettings
+
+        mcp.settings.transport_security = TransportSecuritySettings(
+            enable_dns_rebinding_protection=True,
+            allowed_hosts=["127.0.0.1:*", "localhost:*", "[::1]:*", *extra_hosts],
+            allowed_origins=["http://127.0.0.1:*", "http://localhost:*", "http://[::1]:*", *extra_origins],
+        )
+
     app = mcp.streamable_http_app()
     app.add_middleware(
         CORSMiddleware,
