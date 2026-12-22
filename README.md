@@ -65,6 +65,18 @@ Claude Desktop / Claude Code / Cursor / VS Code: add the server with stdio trans
 }
 ```
 
+### Plugin packaging
+
+The repo also doubles as a plugin archive for agent harnesses:
+
+- `.mcp.json` - MCP server definition (stdio, runs `server.py`).
+- `.claude-plugin/plugin.json` - Claude Code / claude.ai plugin manifest.
+- `.codex-plugin/plugin.json` - Codex plugin manifest.
+- `.agent-plugin/plugin.json` - generic agent plugin manifest.
+
+Install the Python dependencies first (`python -m pip install -e .`); the MCP
+entry then starts the local server with `python server.py`.
+
 ### Online (Streamable HTTP / MCP API)
 
 Run the server over **MCP Streamable HTTP** on `/mcp` (CORS enabled, stateless):

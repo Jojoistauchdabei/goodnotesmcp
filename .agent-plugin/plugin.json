@@ -1,0 +1,7 @@
+{
+  "name": "goodnotesmcp",
+  "version": "0.1.0",
+  "description": "Open and edit GoodNotes documents: list notebooks, read pages, create notebooks, add pages, text and ink strokes, recognize handwriting, and save changes.",
+  "repository": "https://github.com/Jojoistauchdabei/goodnotesmcp",
+  "keywords": ["goodnotes", "mcp", "notes", "handwriting", "documents"]
+}
