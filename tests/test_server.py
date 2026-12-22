@@ -65,6 +65,20 @@ class GoodnotesMcpTest(unittest.TestCase):
         save = json.loads(server.save_notebook(path=str(self.out)))
         self.assertEqual(save["problems"], [])
 
+    def test_share_file(self):
+        self._create("Share Notiz")
+        old_dir = server.SHARE_DIR
+        server.SHARE_DIR = Path(self.tmp.name) / "shared"
+        self.addCleanup(setattr, server, "SHARE_DIR", old_dir)
+        data = json.loads(server.share_file(path=str(self.out)))
+        self.assertEqual(data["name"], "test.goodnotes")
+        self.assertEqual(data["expires_in_seconds"], server.SHARE_TTL_SECONDS)
+        self.assertIn(f"/files/{data['file_id']}", data["url"])
+        hosted = server.SHARE_DIR / f"{data['file_id']}.goodnotes"
+        self.assertTrue(hosted.exists())
+        server._delete_share(data["file_id"])
+        self.assertFalse(hosted.exists())
+
 
     def test_strokes_to_image(self):
         png = strokes_to_image([("M", (60.0, 100.0)), ("L", (200.0, 50.0)), ("Q", (100.0, 80.0), (150.0, 120.0))])

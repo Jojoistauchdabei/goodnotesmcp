@@ -31,6 +31,7 @@ write `.goodnotes` files (ZIP container with protobuf based event logs and ink).
 - `add_stroke` - add an ink stroke.
 - `recognize_handwriting` - recognize handwriting as text.
 - `save_notebook` - save after edits.
+- `share_file` - host a file under an unguessable UUID link that expires after 30 minutes.
 
 ## Setup
 
@@ -101,7 +102,12 @@ Then point Claude at `http://localhost:8000/mcp` (remote MCP / "Custom Connector
 
 Environment: `MCP_HOST`, `MCP_PORT`, `MCP_PATH` (default `/mcp`), `MCP_STATELESS`
 (default `1`), `MCP_JSON_RESPONSE`, `MCP_ALLOWED_HOSTS`, `MCP_ALLOWED_ORIGINS`,
+`MCP_PUBLIC_URL`, `MCP_SHARE_DIR`, `MCP_SHARE_TTL_SECONDS` (default `1800`),
 `GOODNOTES_DIR`, `GOODNOTES_OUTPUT_DIR`.
+
+`share_file` copies a file into `MCP_SHARE_DIR` and returns
+`<MCP_PUBLIC_URL>/files/<uuid>`; the link is valid for `MCP_SHARE_TTL_SECONDS`
+and the hosted copy is deleted when it expires.
 
 When the server runs behind a reverse proxy or tunnel, set `MCP_ALLOWED_HOSTS`
 (comma separated, e.g. `goodnotes.example.org`) and `MCP_ALLOWED_ORIGINS` so the

@@ -5,6 +5,11 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
+import threading
+import time
+import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 
 from mcp.server.fastmcp import FastMCP
@@ -43,6 +48,55 @@ OUTPUT_DIR = Path(
 
 PAPER_TEMPLATES = ("blank", "dotted", "squared", "narrow_ruled", "wide_ruled")
 PAPER_COLORS = ("white", "yellow", "black")
+
+SHARE_TTL_SECONDS = int(os.environ.get("MCP_SHARE_TTL_SECONDS", "1800"))
+SHARE_DIR = Path(
+    os.environ.get("MCP_SHARE_DIR", str(Path(__file__).resolve().parent / "shared"))
+)
+PUBLIC_BASE_URL = os.environ.get("MCP_PUBLIC_URL", "").rstrip("/")
+
+_SHARES: dict[str, dict] = {}
+_SHARES_LOCK = threading.Lock()
+
+
+def _public_base_url() -> str:
+    if PUBLIC_BASE_URL:
+        return PUBLIC_BASE_URL
+    host = os.environ.get("MCP_HOST", "localhost")
+    if host in ("0.0.0.0", "::"):
+        host = "localhost"
+    return f"http://{host}:{os.environ.get('MCP_PORT', '8000')}"
+
+
+def _delete_share(file_id: str) -> None:
+    with _SHARES_LOCK:
+        item = _SHARES.pop(file_id, None)
+    if item is not None:
+        try:
+            item["path"].unlink(missing_ok=True)
+        except OSError:
+            pass
+
+
+def _cleanup_shares() -> None:
+    now = time.time()
+    with _SHARES_LOCK:
+        expired = [fid for fid, item in _SHARES.items() if item["expires_at"] <= now]
+    for file_id in expired:
+        _delete_share(file_id)
+
+
+def _cleanup_share_dir() -> None:
+    """Remove leftover shared files from earlier runs that outlived their TTL."""
+    if not SHARE_DIR.is_dir():
+        return
+    cutoff = time.time() - SHARE_TTL_SECONDS
+    for path in SHARE_DIR.iterdir():
+        try:
+            if path.is_file() and path.stat().st_mtime < cutoff:
+                path.unlink()
+        except OSError:
+            pass
 
 
 def _kind_name(t) -> str:
@@ -358,10 +412,47 @@ def save_notebook(path: str) -> str:
     return json.dumps({"path": path, "title": doc.title, "problems": doc.problems()}, default=str, indent=2)
 
 
+@mcp.tool()
+def share_file(path: str) -> str:
+    """Host a file under an unguessable UUID link that expires after 30 minutes.
+
+    The file is copied to the share directory and served at
+    `<public-url>/files/<uuid>`; it is deleted automatically when the link expires.
+
+    Args:
+        path: Full path to the file to share (e.g. a .goodnotes document).
+    """
+    src = Path(path).expanduser()
+    if not src.is_file():
+        raise FileNotFoundError(f"File not found: {src}")
+    _cleanup_shares()
+    SHARE_DIR.mkdir(parents=True, exist_ok=True)
+    file_id = uuid.uuid4().hex
+    dest = SHARE_DIR / f"{file_id}{src.suffix}"
+    shutil.copy2(src, dest)
+    expires_at = time.time() + SHARE_TTL_SECONDS
+    with _SHARES_LOCK:
+        _SHARES[file_id] = {"path": dest, "expires_at": expires_at, "name": src.name}
+    timer = threading.Timer(SHARE_TTL_SECONDS, _delete_share, args=(file_id,))
+    timer.daemon = True
+    timer.start()
+    return json.dumps(
+        {
+            "url": f"{_public_base_url()}/files/{file_id}",
+            "file_id": file_id,
+            "name": src.name,
+            "expires_at": datetime.fromtimestamp(expires_at, tz=timezone.utc).isoformat(),
+            "expires_in_seconds": SHARE_TTL_SECONDS,
+        },
+        indent=2,
+    )
+
+
 def _run_http() -> None:
     """Serve the MCP server over Streamable HTTP (/mcp) with CORS enabled."""
     import uvicorn
     from starlette.middleware.cors import CORSMiddleware
+    from starlette.responses import FileResponse, JSONResponse
 
     host = os.environ.get("MCP_HOST", "0.0.0.0")
     port = int(os.environ.get("MCP_PORT", "8000"))
@@ -383,6 +474,24 @@ def _run_http() -> None:
         )
 
     app = mcp.streamable_http_app()
+
+    async def serve_shared_file(request):
+        file_id = request.path_params["file_id"]
+        _cleanup_shares()
+        with _SHARES_LOCK:
+            item = dict(_SHARES.get(file_id) or {})
+        path = item.get("path")
+        if path is None or not Path(path).is_file():
+            return JSONResponse({"error": "not found or expired"}, status_code=404)
+        return FileResponse(
+            path,
+            media_type="application/octet-stream",
+            filename=item.get("name") or Path(path).name,
+        )
+
+    _cleanup_share_dir()
+    app.add_route("/files/{file_id}", serve_shared_file, methods=["GET", "HEAD"])
+
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],
